@@ -381,6 +381,9 @@ body.modd-dark{background:#102321;color:#e8f5f3}body.modd-dark .card,body.modd-d
       <button type="button" onclick="closeProfilePanels();document.getElementById('profileForm').scrollIntoView({behavior:'smooth'})">✏ Edit Profile</button>
       <button type="button" onclick="logout()">↪ Logout</button>
      </div>
+     <div id="dynamicMenuOptions" class="profile-menu-list" style="margin-top:10px">
+      <p class="muted">Admin के नए विकल्प लोड हो रहे हैं...</p>
+     </div>
     </div>
     <div id="menuNotificationsPanel" class="menu-extra-panel">
      <h3>🔔 Notifications</h3>
@@ -535,7 +538,10 @@ function toggleProfilePanel(name) {
  if(!target) return;
  const shouldOpen = !target.classList.contains("open");
  closeProfilePanels();
- if(shouldOpen) target.classList.add("open");
+ if(shouldOpen) {
+  target.classList.add("open");
+  if(name === "menu") loadPublicAppOptions();
+ }
 }
 
 function openMenuExtra(name) {
@@ -1890,6 +1896,32 @@ async function sendSupportTicket(){
  try{const r=await fetch(API+"/support",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({subject,message})});const d=await r.json();if(!r.ok)throw new Error(d.message);status.textContent="आपकी समस्या Admin को भेज दी गई है।";document.getElementById("supportSubject").value="";document.getElementById("supportMessage").value="";loadMySupportTickets();}catch(e){status.textContent=e.message||"समस्या नहीं भेजी जा सकी।";}
 }
 async function loadMySupportTickets(){if(!token)return;const box=document.getElementById("mySupportTickets");try{const r=await fetch(API+"/support/mine",{headers:{"Authorization":"Bearer "+token}});const d=await r.json();box.innerHTML="<h4>आपकी Support Requests</h4>"+(d.tickets||[]).map(t=>`<div class="comment"><b>${escapeHtml(t.subject)}</b><br>${escapeHtml(t.status==="resolved"?"Resolved":"Pending")}${t.solution?"<br>Solution: "+escapeHtml(t.solution):""}</div>`).join("")||"<p class=muted>अभी कोई request नहीं है।</p>";}catch(_){box.textContent="Requests लोड नहीं हो सकीं।";}}
+async function loadPublicAppOptions(){
+ const box=document.getElementById("dynamicMenuOptions");
+ if(!box)return;
+ box.innerHTML="<p class=muted>Admin के नए विकल्प लोड हो रहे हैं...</p>";
+ try{
+  const r=await fetch(API+"/features");
+  const d=await r.json();
+  if(!r.ok)throw new Error(d.message||"Options लोड नहीं हो सके।");
+  const options=(d.options||[]).filter(o=>o.enabled);
+  box.innerHTML="";
+  if(!options.length){box.innerHTML="<p class=muted>अभी Admin ने कोई नया option चालू नहीं किया है।</p>";return;}
+  const heading=document.createElement("h4");
+  heading.textContent="Admin द्वारा जोड़े गए विकल्प";
+  box.appendChild(heading);
+  options.forEach(o=>{
+   const button=document.createElement("button");
+   button.type="button";
+   button.textContent="✦ "+(o.label||o.key);
+   button.addEventListener("click",()=>openAddedMenuOption(o.label||o.key));
+   box.appendChild(button);
+  });
+ }catch(e){box.innerHTML="<p class=muted>नए विकल्प अभी लोड नहीं हो सके। MENU दोबारा खोलकर कोशिश करें।</p>";}
+}
+function openAddedMenuOption(label){
+ alert("‘"+String(label||"Option").replace(/[<>]/g,"")+"’ Admin द्वारा MENU में जोड़ा गया है। इसकी वास्तविक सुविधा अलग से विकसित/जोड़नी होगी।");
+}
 function escapeHtml(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 async function setupModdAdmin(){const body={username:document.getElementById("adminSetupUsername").value,phone:document.getElementById("adminSetupPhone").value,password:document.getElementById("adminSetupPassword").value,setupSecret:document.getElementById("adminSetupSecret").value};const box=document.getElementById("adminStatus");try{const r=await fetch(API+"/admin/setup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw new Error(d.message);box.textContent="Admin account बन गया। अब Admin Login करें।";}catch(e){box.textContent=e.message||"Admin setup failed";}}
 async function loginModdAdmin(){const box=document.getElementById("adminStatus");try{const r=await fetch(API+"/admin/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:document.getElementById("adminLoginUsername").value,password:document.getElementById("adminLoginPassword").value})});const d=await r.json();if(!r.ok)throw new Error(d.message);adminToken=d.token;sessionStorage.setItem("modd_admin_token",adminToken);document.getElementById("moddAdminPanel").classList.remove("hidden");box.textContent="Admin login successful";loadAdminTickets();loadAdminFeatures();}catch(e){box.textContent=e.message||"Admin login failed";}}
